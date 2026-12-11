@@ -446,7 +446,7 @@ body.reconnect-mode #reconnect-toast{display:flex!important;}
   outline:2px solid var(--neon);outline-offset:2px;border-radius:7px 7px 0 0;}
 
 /* ══ CURVE DRAG FEEDBACK ══ */
-@keyframes handlePulse{0%,100%{r:6;opacity:1;}50%{r:8;opacity:.7;}}
+@keyframes handlePulse{0%,100%{r:calc(6px * var(--hs,1));opacity:1;}50%{r:calc(8px * var(--hs,1));opacity:.7;}}
 .edge-handle-dragging{animation:handlePulse .4s ease-in-out infinite;}
 #viewport.sel-dragging{cursor:crosshair!important;}
 
@@ -3267,7 +3267,7 @@ function drawLineJunctionPreview(layer){
   if(!lineJunctionPending)return;
   var info=lineJunctionPoint(lineJunctionPending.anchor);if(!info)return;
   var marker=document.createElementNS('http://www.w3.org/2000/svg','circle');marker.id='line-junction-preview';
-  marker.setAttribute('cx',info.point.x);marker.setAttribute('cy',info.point.y);marker.setAttribute('r','7');
+  marker.setAttribute('cx',info.point.x);marker.setAttribute('cy',info.point.y);marker.setAttribute('r',hr(7));
   marker.setAttribute('fill',lineJunctionPending.color);marker.setAttribute('stroke','#fff');marker.setAttribute('stroke-width','2');marker.style.pointerEvents='none';layer.appendChild(marker);
 }
 function beginLineJunction(target,type,cx,cy){
@@ -3364,7 +3364,7 @@ function lineJunctionPath(link,target,info){
 function appendLineJunctionHandle(layer,link,info){
   if(link.handlesHidden||link.junctionHandleHidden)return;
   var h=document.createElementNS('http://www.w3.org/2000/svg','circle');h.setAttribute('cx',info.point.x);h.setAttribute('cy',info.point.y);
-  h.setAttribute('r','5');h.setAttribute('fill',link.color||'#4a90ff');h.setAttribute('stroke','#fff');h.setAttribute('stroke-width','1.5');
+  h.setAttribute('r',hr(5));h.setAttribute('fill',link.color||'#4a90ff');h.setAttribute('stroke','#fff');h.setAttribute('stroke-width','1.5');
   h.setAttribute('data-handle','line-junction');h.setAttribute('data-junction-from',link.from);h.setAttribute('data-junction-to',link.to);h.style.pointerEvents='all';h.style.cursor='grab';
   var title=document.createElementNS('http://www.w3.org/2000/svg','title');title.textContent='원래 선을 따라 끌어 접점 위치 조절';h.appendChild(title);
   h.addEventListener('mousedown',function(e){
@@ -3897,7 +3897,7 @@ function appendOrganizedBusHandle(layer,bus){
   h.setAttribute('data-handle','organized-bus');
   h.setAttribute('data-handle-hub',bus.hubId);h.setAttribute('data-handle-side',bus.side);
   if(bus.horizontal)h.setAttribute('data-branch-hub',bus.hubId);
-  h.setAttribute('cx',point.x);h.setAttribute('cy',point.y);h.setAttribute('r','7');h.setAttribute('fill','var(--sur)');h.setAttribute('stroke',bus.color);h.setAttribute('stroke-width','2');
+  h.setAttribute('cx',point.x);h.setAttribute('cy',point.y);h.setAttribute('r',hr(7));h.setAttribute('fill','var(--sur)');h.setAttribute('stroke',bus.color);h.setAttribute('stroke-width','2');
   h.style.pointerEvents='all';h.style.cursor=bus.horizontal?'ns-resize':'ew-resize';
   var title=document.createElementNS('http://www.w3.org/2000/svg','title');title.textContent=bus.horizontal?'분기선 높이 조정':'공통선 좌우 이동';h.appendChild(title);
   h.addEventListener('mousedown',function(e){
@@ -4033,6 +4033,23 @@ function lowZoomVisualScale(minScale){
   var z=Math.max(0.15,cam&&cam.z?cam.z:1);
   if(z>=0.78)return 1;
   return Math.max(minScale||0.45,z/0.78);
+}
+/* 선 위의 동그라미 핸들 크기: 100%에 가까우면 그대로, 축소할수록 작게 (최소 45%) */
+function handleScale(){return lowZoomVisualScale(0.45);}
+function hr(v){return +(v*handleScale()).toFixed(2);}
+/* 핸들 테두리 굵기도 같은 비율로 줄인다 (그리기가 끝난 뒤 한 번에 적용) */
+function scaleEdgeHandles(roots){
+  var hs=handleScale();
+  if(scaleEdgeHandles._last!==hs){document.documentElement.style.setProperty('--hs',hs);scaleEdgeHandles._last=hs;}
+  roots.forEach(function(root){
+    if(!root)return;
+    root.querySelectorAll('circle[data-handle],#line-junction-preview,.link-del-btn circle').forEach(function(c){
+      if(c._hs===hs)return;
+      if(c._baseSw===undefined)c._baseSw=parseFloat(c.getAttribute('stroke-width'))||0;
+      if(c._baseSw)c.setAttribute('stroke-width',+Math.max(1,c._baseSw*hs).toFixed(2));
+      c._hs=hs;
+    });
+  });
 }
 function scaledLowZoomStroke(width,minWidth){
   var n=parseFloat(width);
@@ -4936,7 +4953,7 @@ function bindRoundedElbowHandle(hEl,pathEl,bgPath,edgeObj,ps,cs,axis,handleKey,p
     hEl._dragging=true;
     edgeHandleDragging=true;
     hEl.style.cursor='grabbing';
-    hEl.setAttribute('r','9');
+    hEl.setAttribute('r',hr(9));
     hEl.setAttribute('fill','rgba(56,178,255,0.45)');
     hEl.setAttribute('stroke','#7dd8ff');
     hEl.setAttribute('opacity','1');
@@ -5126,7 +5143,7 @@ function bindRoundedElbowHandle(hEl,pathEl,bgPath,edgeObj,ps,cs,axis,handleKey,p
       edgeHandleDragging=false;
       if(rafId)cancelAnimationFrame(rafId);
       hEl.style.cursor='grab';
-      hEl.setAttribute('r','7');
+      hEl.setAttribute('r',hr(7));
       hEl.setAttribute('fill','rgba(56,178,255,0.22)');
       hEl.setAttribute('stroke','#38b2ff');
       saveAll();renderCurves();drawMM();
@@ -5141,7 +5158,7 @@ function bindRoundedElbowHandle(hEl,pathEl,bgPath,edgeObj,ps,cs,axis,handleKey,p
 function makeElbowHandleCircle(info,keyPrefix,idx){
   var h=document.createElementNS('http://www.w3.org/2000/svg','circle');
   h.setAttribute('cx',info.x);h.setAttribute('cy',info.y);
-  h.setAttribute('r','7');
+  h.setAttribute('r',hr(7));
   h.setAttribute('fill','rgba(56,178,255,0.22)');
   h.setAttribute('stroke','#38b2ff');
   h.setAttribute('stroke-width','2');
@@ -5230,7 +5247,7 @@ function appendCurveAxisHandle(svgH,pathEl,edgeObj,ps,cs,cp1,cp2,keyPrefix){
   var bend=cubicPoint(ps,cp1,cp2,cs,0.42);
   var h=document.createElementNS('http://www.w3.org/2000/svg','circle');
   h.setAttribute('cx',bend.x);h.setAttribute('cy',bend.y);
-  h.setAttribute('r','7');
+  h.setAttribute('r',hr(7));
   h.setAttribute('fill','rgba(56,178,255,0.22)');
   h.setAttribute('stroke','#38b2ff');
   h.setAttribute('stroke-width','2');
@@ -5257,7 +5274,7 @@ function appendCurveAxisHandle(svgH,pathEl,edgeObj,ps,cs,cp1,cp2,keyPrefix){
     pushUndoState();
     h._dragging=true;
     h.style.cursor='grabbing';
-    h.setAttribute('r','9');
+    h.setAttribute('r',hr(9));
     h.setAttribute('fill','rgba(56,178,255,0.45)');
     h.setAttribute('stroke','#7dd8ff');
     h.setAttribute('opacity','1');
@@ -5275,7 +5292,7 @@ function appendCurveAxisHandle(svgH,pathEl,edgeObj,ps,cs,cp1,cp2,keyPrefix){
       h._dragging=false;
       if(rafId)cancelAnimationFrame(rafId);
       h.style.cursor='ew-resize';
-      h.setAttribute('r','7');
+      h.setAttribute('r',hr(7));
       h.setAttribute('fill','rgba(56,178,255,0.22)');
       h.setAttribute('stroke','#38b2ff');
       saveAll();renderCurves();drawMM();
@@ -5957,7 +5974,7 @@ function renderCurves(){
     var hmx=edgePathInfo.handle.x, hmy=edgePathInfo.handle.y;
     var handle=document.createElementNS('http://www.w3.org/2000/svg','circle');
     handle.setAttribute('cx',hmx); handle.setAttribute('cy',hmy);
-    handle.setAttribute('r','7');
+    handle.setAttribute('r',hr(7));
     handle.setAttribute('fill','rgba(56,178,255,0.22)');
     handle.setAttribute('stroke','#38b2ff');
     handle.setAttribute('stroke-width','2');
@@ -5972,7 +5989,7 @@ function renderCurves(){
       var h2Info=edgePathInfo.handle2||edgePathInfo.handle;
       var handle2=document.createElementNS('http://www.w3.org/2000/svg','circle');
       handle2.setAttribute('cx',h2Info.x); handle2.setAttribute('cy',h2Info.y);
-      handle2.setAttribute('r','7');
+      handle2.setAttribute('r',hr(7));
       handle2.setAttribute('fill','rgba(56,178,255,0.22)');
       handle2.setAttribute('stroke','#38b2ff');
       handle2.setAttribute('stroke-width','2');
@@ -5982,7 +5999,7 @@ function renderCurves(){
       var h3Info=edgePathInfo.handle3||edgePathInfo.handle;
       var handle3=document.createElementNS('http://www.w3.org/2000/svg','circle');
       handle3.setAttribute('cx',h3Info.x); handle3.setAttribute('cy',h3Info.y);
-      handle3.setAttribute('r','7');
+      handle3.setAttribute('r',hr(7));
       handle3.setAttribute('fill','rgba(56,178,255,0.22)');
       handle3.setAttribute('stroke','#38b2ff');
       handle3.setAttribute('stroke-width','2');
@@ -5993,7 +6010,7 @@ function renderCurves(){
         var h4Info=edgePathInfo.handle4;
         handle4=document.createElementNS('http://www.w3.org/2000/svg','circle');
         handle4.setAttribute('cx',h4Info.x); handle4.setAttribute('cy',h4Info.y);
-        handle4.setAttribute('r','7');
+        handle4.setAttribute('r',hr(7));
         handle4.setAttribute('fill','rgba(56,178,255,0.22)');
         handle4.setAttribute('stroke','#38b2ff');
         handle4.setAttribute('stroke-width','2');
@@ -6009,7 +6026,7 @@ function renderCurves(){
         var h5Info=edgePathInfo.handle5;
         handle5=document.createElementNS('http://www.w3.org/2000/svg','circle');
         handle5.setAttribute('cx',h5Info.x); handle5.setAttribute('cy',h5Info.y);
-        handle5.setAttribute('r','7');
+        handle5.setAttribute('r',hr(7));
         handle5.setAttribute('fill','rgba(56,178,255,0.22)');
         handle5.setAttribute('stroke','#38b2ff');
         handle5.setAttribute('stroke-width','2');
@@ -6024,7 +6041,7 @@ function renderCurves(){
         var h6Info=edgePathInfo.handle6;
         handle6=document.createElementNS('http://www.w3.org/2000/svg','circle');
         handle6.setAttribute('cx',h6Info.x); handle6.setAttribute('cy',h6Info.y);
-        handle6.setAttribute('r','7');
+        handle6.setAttribute('r',hr(7));
         handle6.setAttribute('fill','rgba(56,178,255,0.22)');
         handle6.setAttribute('stroke','#38b2ff');
         handle6.setAttribute('stroke-width','2');
@@ -6039,7 +6056,7 @@ function renderCurves(){
         var h7Info=edgePathInfo.handle7;
         handle7=document.createElementNS('http://www.w3.org/2000/svg','circle');
         handle7.setAttribute('cx',h7Info.x); handle7.setAttribute('cy',h7Info.y);
-        handle7.setAttribute('r','7');
+        handle7.setAttribute('r',hr(7));
         handle7.setAttribute('fill','rgba(56,178,255,0.22)');
         handle7.setAttribute('stroke','#38b2ff');
         handle7.setAttribute('stroke-width','2');
@@ -6105,7 +6122,7 @@ function renderCurves(){
         pushUndoState();
         hEl2._dragging=true;
         hEl2.style.cursor='grabbing';
-        hEl2.setAttribute('r','9');
+        hEl2.setAttribute('r',hr(9));
         hEl2.setAttribute('fill','rgba(56,178,255,0.45)');
         hEl2.setAttribute('stroke','#7dd8ff');
         hEl2.setAttribute('opacity','1');
@@ -6120,7 +6137,7 @@ function renderCurves(){
           g.setAttribute('stroke-dasharray','4,3');
           g.setAttribute('pointer-events','none');
         });
-        cpDot.setAttribute('r','4');
+        cpDot.setAttribute('r',hr(4));
         cpDot.setAttribute('fill','#38b2ff');
         cpDot.setAttribute('stroke','#fff');
         cpDot.setAttribute('stroke-width','1.5');
@@ -6170,7 +6187,7 @@ function renderCurves(){
           hEl2._dragging=false;
           if(rafId)cancelAnimationFrame(rafId);
           hEl2.style.cursor='grab';
-          hEl2.setAttribute('r','7');
+          hEl2.setAttribute('r',hr(7));
           hEl2.setAttribute('fill','rgba(56,178,255,0.22)');
           hEl2.setAttribute('stroke','#38b2ff');
           [guide1,guide2,cpDot,label].forEach(function(el){if(el.parentNode)el.parentNode.removeChild(el);});
@@ -6286,7 +6303,7 @@ function renderCurves(){
     h.setAttribute('data-handle','reference-bus');h._handleTarget={kind:'reference-bus',pairs:busInfo.busLinks.map(function(l){return [l.from,l.to];})};
     h.setAttribute('cx',busInfo.busHandle.x);
     h.setAttribute('cy',busInfo.busHandle.y);
-    h.setAttribute('r','8');
+    h.setAttribute('r',hr(8));
     h.setAttribute('fill','rgba(56,178,255,0.24)');
     h.setAttribute('stroke','#38b2ff');
     h.setAttribute('stroke-width','2');
@@ -6304,7 +6321,7 @@ function renderCurves(){
       pushUndoState();
       h._dragging=true;
       h.setAttribute('opacity','1');
-      h.setAttribute('r','10');
+      h.setAttribute('r',hr(10));
       h.setAttribute('fill','rgba(56,178,255,0.45)');
       var startY=e.clientY;
       var orig=[];
@@ -6323,7 +6340,7 @@ function renderCurves(){
       }
       function onUp(){
         h._dragging=false;
-        h.setAttribute('r','8');
+        h.setAttribute('r',hr(8));
         h.setAttribute('fill','rgba(56,178,255,0.24)');
         if(raf)cancelAnimationFrame(raf);
         saveAll();renderCurves();drawMM();
@@ -6531,7 +6548,7 @@ function renderCurves(){
     var lhandle=document.createElementNS('http://www.w3.org/2000/svg','circle');
     lhandle.setAttribute('data-handle','link-'+lk.from+'-'+lk.to);
     lhandle.setAttribute('cx',lhmx); lhandle.setAttribute('cy',lhmy);
-    lhandle.setAttribute('r','7');
+    lhandle.setAttribute('r',hr(7));
     lhandle.setAttribute('fill','rgba(56,178,255,0.22)');
     lhandle.setAttribute('stroke','#38b2ff');
     lhandle.setAttribute('stroke-width','2');
@@ -6546,7 +6563,7 @@ function renderCurves(){
       var lh2Info=linkPathInfo.handle2||linkPathInfo.handle;
       var lhandle2=document.createElementNS('http://www.w3.org/2000/svg','circle');
       lhandle2.setAttribute('cx',lh2Info.x); lhandle2.setAttribute('cy',lh2Info.y);
-      lhandle2.setAttribute('r','7');
+      lhandle2.setAttribute('r',hr(7));
       lhandle2.setAttribute('fill','rgba(56,178,255,0.22)');
       lhandle2.setAttribute('stroke','#38b2ff');
       lhandle2.setAttribute('stroke-width','2');
@@ -6555,7 +6572,7 @@ function renderCurves(){
       var lh3Info=linkPathInfo.handle3||linkPathInfo.handle;
       var lhandle3=document.createElementNS('http://www.w3.org/2000/svg','circle');
       lhandle3.setAttribute('cx',lh3Info.x); lhandle3.setAttribute('cy',lh3Info.y);
-      lhandle3.setAttribute('r','7');
+      lhandle3.setAttribute('r',hr(7));
       lhandle3.setAttribute('fill','rgba(56,178,255,0.22)');
       lhandle3.setAttribute('stroke','#38b2ff');
       lhandle3.setAttribute('stroke-width','2');
@@ -6565,7 +6582,7 @@ function renderCurves(){
         var lh4Info=linkPathInfo.handle4;
         lhandle4=document.createElementNS('http://www.w3.org/2000/svg','circle');
         lhandle4.setAttribute('cx',lh4Info.x); lhandle4.setAttribute('cy',lh4Info.y);
-        lhandle4.setAttribute('r','7');
+        lhandle4.setAttribute('r',hr(7));
         lhandle4.setAttribute('fill','rgba(56,178,255,0.22)');
         lhandle4.setAttribute('stroke','#38b2ff');
         lhandle4.setAttribute('stroke-width','2');
@@ -6580,7 +6597,7 @@ function renderCurves(){
         var lh5Info=linkPathInfo.handle5;
         lhandle5=document.createElementNS('http://www.w3.org/2000/svg','circle');
         lhandle5.setAttribute('cx',lh5Info.x); lhandle5.setAttribute('cy',lh5Info.y);
-        lhandle5.setAttribute('r','7');
+        lhandle5.setAttribute('r',hr(7));
         lhandle5.setAttribute('fill','rgba(56,178,255,0.22)');
         lhandle5.setAttribute('stroke','#38b2ff');
         lhandle5.setAttribute('stroke-width','2');
@@ -6594,7 +6611,7 @@ function renderCurves(){
         var lh6Info=linkPathInfo.handle6;
         lhandle6=document.createElementNS('http://www.w3.org/2000/svg','circle');
         lhandle6.setAttribute('cx',lh6Info.x); lhandle6.setAttribute('cy',lh6Info.y);
-        lhandle6.setAttribute('r','7');
+        lhandle6.setAttribute('r',hr(7));
         lhandle6.setAttribute('fill','rgba(56,178,255,0.22)');
         lhandle6.setAttribute('stroke','#38b2ff');
         lhandle6.setAttribute('stroke-width','2');
@@ -6608,7 +6625,7 @@ function renderCurves(){
         var lh7Info=linkPathInfo.handle7;
         lhandle7=document.createElementNS('http://www.w3.org/2000/svg','circle');
         lhandle7.setAttribute('cx',lh7Info.x); lhandle7.setAttribute('cy',lh7Info.y);
-        lhandle7.setAttribute('r','7');
+        lhandle7.setAttribute('r',hr(7));
         lhandle7.setAttribute('fill','rgba(56,178,255,0.22)');
         lhandle7.setAttribute('stroke','#38b2ff');
         lhandle7.setAttribute('stroke-width','2');
@@ -6672,7 +6689,7 @@ function renderCurves(){
         pushUndoState();
         lhEl2._dragging=true;
         lhEl2.style.cursor='grabbing';
-        lhEl2.setAttribute('r','9');
+        lhEl2.setAttribute('r',hr(9));
         lhEl2.setAttribute('fill','rgba(56,178,255,0.45)');
         lhEl2.setAttribute('stroke','#7dd8ff');
         lhEl2.setAttribute('opacity','1');
@@ -6686,7 +6703,7 @@ function renderCurves(){
           g.setAttribute('stroke-dasharray','4,3');
           g.setAttribute('pointer-events','none');
         });
-        lcpDot.setAttribute('r','4');lcpDot.setAttribute('fill','#38b2ff');
+        lcpDot.setAttribute('r',hr(4));lcpDot.setAttribute('fill','#38b2ff');
         lcpDot.setAttribute('stroke','#fff');lcpDot.setAttribute('stroke-width','1.5');
         lcpDot.setAttribute('pointer-events','none');
         llabel.setAttribute('font-size','10');llabel.setAttribute('fill','#38b2ff');
@@ -6733,7 +6750,7 @@ function renderCurves(){
           lhEl2._dragging=false;
           if(rafId)cancelAnimationFrame(rafId);
           lhEl2.style.cursor='grab';
-          lhEl2.setAttribute('r','7');
+          lhEl2.setAttribute('r',hr(7));
           lhEl2.setAttribute('fill','rgba(56,178,255,0.22)');
           lhEl2.setAttribute('stroke','#38b2ff');
           [lg1,lg2,lcpDot,llabel].forEach(function(el){if(el.parentNode)el.parentNode.removeChild(el);});
@@ -6767,11 +6784,11 @@ function renderCurves(){
     })(lk.from,lk.to);
     var circ=document.createElementNS('http://www.w3.org/2000/svg','circle');
     circ.setAttribute('cx',bmx);circ.setAttribute('cy',bmy);
-    circ.setAttribute('r','8');circ.setAttribute('fill','#1a1b27');
+    circ.setAttribute('r',hr(8));circ.setAttribute('fill','#1a1b27');
     circ.setAttribute('stroke','#38b2ff');circ.setAttribute('stroke-width','1.5');
     var txt=document.createElementNS('http://www.w3.org/2000/svg','text');
-    txt.setAttribute('x',bmx);txt.setAttribute('y',bmy+4);
-    txt.setAttribute('text-anchor','middle');txt.setAttribute('font-size','11');
+    txt.setAttribute('x',bmx);txt.setAttribute('y',bmy+hr(4));
+    txt.setAttribute('text-anchor','middle');txt.setAttribute('font-size',hr(11));
     txt.setAttribute('fill','#38b2ff');txt.setAttribute('pointer-events','none');
     txt.textContent='×';
     g.appendChild(circ);g.appendChild(txt);
@@ -6787,6 +6804,7 @@ function renderCurves(){
   desired[0]=desired[0].filter(function(el){return !topSet.has(el);}).concat(edgeTopPaths);
   appendLineBridges(roots[0],desired[0],_edgeDomCache,seenEdges);
   for(var ei=0;ei<3;ei++)syncSvgChildren(roots[ei],desired[ei]);
+  scaleEdgeHandles(roots);
   for(var key in _edgeDomCache)if(!seenEdges[key])delete _edgeDomCache[key];
   _curveCamera={x:cam.x,y:cam.y,z:cam.z};
   roots.forEach(function(el){el.style.transform='';});
